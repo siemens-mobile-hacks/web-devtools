@@ -1,0 +1,340 @@
+import { Component, createMemo, createSelector, createSignal, createUniqueId, For, Show } from "solid-js";
+import { Button, ButtonGroup, Form, Overlay, Popover } from "solid-bootstrap";
+import { Metadata } from "@/api/pmb887x";
+import { useCpuPinoutStore } from "@/store/cpuPinoutStore";
+import { getPackages, orientFootprint } from "./footprints";
+import { groupColor, pinStyle } from "./pinColors";
+import { Pin, PinDetails } from "./PinDetails";
+import { PinLabel } from "./PinLabel";
+
+interface CpuPinoutProps {
+	metadata: Metadata;
+	initialCpu: string;
+}
+
+export const CpuPinout: Component<CpuPinoutProps> = (props) => {
+	const [settings, setSettings] = useCpuPinoutStore();
+	const cpu = createMemo(() => {
+		const saved = props.metadata.cpus[settings.cpu];
+		return saved && getPackages(saved).length ? settings.cpu : props.initialCpu;
+	});
+	const packages = createMemo(() => getPackages(props.metadata.cpus[cpu()]));
+	const bga = createMemo(() => packages().includes(settings.bga) ? settings.bga : packages()[0]);
+	const boards = createMemo(() => Object.keys(props.metadata.boards).filter(name => props.metadata.boards[name].cpu === cpu()));
+	const board = createMemo(() => boards().includes(settings.board) ? settings.board : "");
+	const gpioId = createUniqueId();
+	const detailsId = createUniqueId();
+	const [cursor, setCursor] = createSignal<{ name: string; row: number; column: number }>();
+	const [focused, setFocused] = createSignal("");
+	const [selected, setSelected] = createSignal<{ pin: Pin; target: HTMLButtonElement }>();
+	const isSelected = createSelector(() => selected()?.pin.ball);
+	const preview = () => settings.expanded ? "" : cursor()?.name ?? focused();
+	const active = () => selected()?.pin.ball ?? preview();
+	const isActive = createSelector(active);
+	const aliases = createMemo(() => new Map(
+		props.metadata.boards[board()]?.gpios.map(pin => [pin.orig_name, pin.alias ?? undefined])
+	));
+	const pins = createMemo(() => {
+		const processor = props.metadata.cpus[cpu()];
+		const result = new Map<string, Pin>();
+		for (const [name, { balls, group }] of Object.entries(processor.pinouts[bga()])) {
+			if (group === "RESERVED")
+				continue;
+			for (const ball of balls)
+				result.set(ball, { ball, name, group, gpio: processor.gpios[name] });
+		}
+		return result;
+	});
+	const layout = createMemo(() => orientFootprint(bga(), settings.rotation, settings.mirrored));
+	const size = createMemo(() => layout().columns.length);
+	const modes = createMemo(() => {
+		const ids = new Set<number>();
+		for (const pin of pins().values()) {
+			for (const alt of pin.gpio?.alt ?? []) {
+				if (alt.id > 0)
+					ids.add(alt.id);
+			}
+		}
+		return [...ids].sort((a, b) => a - b);
+	});
+	const mode = createMemo(() => modes().includes(settings.mode) ? settings.mode : 0);
+	const signals = createMemo(() => {
+		if (!mode())
+			return pins();
+
+		const result = new Map<string, { name: string; group: string }>();
+		for (const pin of pins().values()) {
+			const alt = pin.gpio?.alt.find(alt => alt.id === mode());
+			if (alt)
+				result.set(pin.ball, alt);
+		}
+		return result;
+	});
+	const legend = createMemo(() => {
+		const used = new Set(Array.from(signals().values(), signal => signal.group));
+		return [...used].sort();
+	});
+
+	const changePackage = (processor: string, name = getPackages(props.metadata.cpus[processor])[0]) => {
+		setCursor();
+		setFocused("");
+		setSelected();
+		setSettings({
+			cpu: processor,
+			bga: name,
+			board: processor === cpu() ? board() : "",
+		});
+		if (mode() !== settings.mode)
+			setSettings("mode", 0);
+	};
+
+	const rotate = (degrees: number) => {
+		const delta = settings.mirrored ? -degrees : degrees;
+		setSettings("rotation", angle => (angle + delta + 360) % 360);
+	};
+
+	const togglePin = (pin: Pin, target: HTMLButtonElement) => {
+		setSelected(isSelected(pin.ball) ? undefined : { pin, target });
+	};
+
+	const renderDetails = (pin: Pin) => (
+		<PinDetails
+			pin={pin}
+			mode={mode()}
+			group={signals().get(pin.ball)?.group}
+			alias={aliases().get(pin.name)}
+			expanded={settings.expanded}
+			onClear={selected() ? () => setSelected() : undefined}
+		/>
+	);
+
+	return (
+		<div
+			class="cpu-pinout"
+			classList={{ "cpu-pinout--fitted": !settings.expanded }}
+			onKeyDown={e => {
+				if (e.key === "Escape")
+					setSelected();
+			}}
+		>
+			<div class="cpu-pinout__controls">
+				<div class="d-flex flex-wrap gap-1 align-items-center mb-2">
+					<Form.Select size="sm" class="w-auto" aria-label="CPU" onChange={e => changePackage(e.currentTarget.value)}>
+						<For each={Object.keys(props.metadata.cpus)}>{name =>
+							<option value={name} selected={cpu() === name} disabled={!getPackages(props.metadata.cpus[name]).length}>
+								{name.toUpperCase()}
+							</option>
+						}</For>
+					</Form.Select>
+					<Show when={packages().length > 1} fallback={<small>{bga().toUpperCase()}</small>}>
+						<Form.Select
+							size="sm"
+							class="w-auto"
+							aria-label="Package"
+							onChange={e => changePackage(cpu(), e.currentTarget.value)}
+						>
+							<For each={packages()}>{name =>
+								<option value={name} selected={bga() === name}>{name.toUpperCase()}</option>
+							}</For>
+						</Form.Select>
+					</Show>
+					<Form.Select
+						size="sm"
+						class="w-auto"
+						aria-label="CPU or board"
+						onChange={e => setSettings("board", e.currentTarget.value)}
+					>
+						<option value="" selected={!board()}>CPU only</option>
+						<For each={boards()}>{name =>
+							<option value={name} selected={board() === name}>{name}</option>
+						}</For>
+					</Form.Select>
+					<Form.Select
+						size="sm"
+						class="w-auto"
+						aria-label="Pin function"
+						onChange={e => setSettings("mode", Number(e.currentTarget.value))}
+					>
+						<option value="0" selected={mode() === 0}>Pin names</option>
+						<For each={modes()}>{id =>
+							<option value={id} selected={mode() === id}>ALT{id - 1}</option>
+						}</For>
+					</Form.Select>
+					<ButtonGroup size="sm" aria-label="Orientation">
+						<Button
+							variant="outline-secondary"
+							aria-label="Rotate left"
+							title="Rotate left"
+							onClick={() => rotate(-90)}
+						>
+							<i class="bi bi-arrow-counterclockwise"></i>
+						</Button>
+						<Button
+							variant="outline-secondary"
+							aria-label="Rotate right"
+							title="Rotate right"
+							onClick={() => rotate(90)}
+						>
+							<i class="bi bi-arrow-clockwise"></i>
+						</Button>
+						<Button
+							variant="outline-secondary"
+							active={settings.mirrored}
+							aria-pressed={settings.mirrored}
+							onClick={() => setSettings("mirrored", !settings.mirrored)}
+						>
+							<i class="bi bi-symmetry-vertical me-1"></i>
+							Mirror
+						</Button>
+					</ButtonGroup>
+					<Button
+						size="sm"
+						variant="outline-secondary"
+						onClick={() => setSettings("expanded", !settings.expanded)}
+					>
+						{settings.expanded ? "Fit to screen" : "Full width"}
+					</Button>
+					<small class="text-body-secondary">{signals().size} of {layout().balls.size} balls mapped</small>
+					<Form.Check
+						id={gpioId}
+						type="switch"
+						label="GPIO numbers"
+						class="small mb-0"
+						checked={settings.showGpio}
+						onChange={e => setSettings("showGpio", e.currentTarget.checked)}
+					/>
+				</div>
+				<div class="cpu-pinout__legend flex-wrap column-gap-2 small mb-2">
+					<span>
+						<i class="bi bi-circle-fill me-1 text-secondary"></i>
+						{mode() ? `No ALT${mode() - 1}` : "Unmapped"}
+					</span>
+					<Show when={board()}>
+						<span>
+							<i class="bi bi-circle me-1"></i>
+							Board alias
+						</span>
+					</Show>
+					<For each={legend()}>{group =>
+						<span>
+							<i class="bi bi-square-fill me-1" style={{ color: groupColor(group) }}></i>
+							{group}
+						</span>
+					}</For>
+				</div>
+			</div>
+			<div class="cpu-pinout__area">
+				<div class="cpu-pinout__grid" style={{ "--size": size() }}>
+					<div
+						class="cpu-pinout__field"
+						style={{ transform: `scaleX(${settings.mirrored ? -1 : 1}) rotate(${settings.rotation}deg)` }}
+					/>
+					<Show when={cursor()}>{position => <>
+						<span class="cpu-pinout__coordinate">{position().name}</span>
+						<span class="cpu-pinout__guide" style={{ "grid-row": position().row + 1, "grid-column": "1 / -1" }} />
+						<span class="cpu-pinout__guide" style={{ "grid-column": position().column + 1, "grid-row": "1 / -1" }} />
+					</>}</Show>
+					<For each={layout().columns}>{(column, index) =>
+						<span class="cpu-pinout__axis" style={{ "grid-column": index() + 2, "grid-row": 1 }}>{column}</span>
+					}</For>
+					<For each={layout().rows}>{(row, index) =>
+						<span class="cpu-pinout__axis" style={{ "grid-row": index() + 2, "grid-column": 1 }}>{row}</span>
+					}</For>
+					<For each={layout().cells}>{(name, index) => {
+						const row = () => Math.floor(index() / size()) + 1;
+						const column = () => index() % size() + 1;
+						const hasBall = () => layout().balls.has(name);
+						return (
+							<div
+								class="cpu-pinout__cell"
+								style={{ "grid-column": column() + 1, "grid-row": row() + 1 }}
+								onMouseEnter={() => setCursor({ name, row: row(), column: column() })}
+								onMouseLeave={() => setCursor()}
+							>
+								<Show
+									when={hasBall() && pins().get(name)}
+									fallback={hasBall() && <span class="cpu-pinout__ball cpu-pinout__ball--unmapped" />}
+									keyed
+								>{pin => {
+									const signal = () => signals().get(pin.ball);
+									const alias = () => aliases().get(pin.name);
+									const label = () => mode() ? signal()?.name : alias() || pin.name;
+									const description = () => [
+										pin.ball,
+										pin.name,
+										alias(),
+										pin.gpio && `GPIO ${pin.gpio.id}`,
+										mode() ? signal()?.name ?? `No ALT${mode() - 1}` : undefined,
+									].filter(Boolean).join(" · ");
+									return (
+										<button
+											style={pinStyle(signal()?.group)}
+											class="cpu-pinout__ball"
+											classList={{
+												"cpu-pinout__ball--alias": !!alias(),
+												"cpu-pinout__ball--unmapped": !signal(),
+											}}
+											aria-label={description()}
+											aria-describedby={isActive(pin.ball) ? detailsId : undefined}
+											aria-pressed={isSelected(pin.ball)}
+											onFocus={e => {
+												if (e.currentTarget.matches(":focus-visible"))
+													setCursor();
+												setFocused(pin.ball);
+											}}
+											onBlur={() => setFocused("")}
+											onClick={e => togglePin(pin, e.currentTarget)}
+										>
+											<Show
+												when={settings.showGpio && pin.gpio}
+												fallback={
+													<Show when={label()}>{name =>
+														<PinLabel name={name()} />
+													}</Show>
+												}
+											>{gpio => gpio().id}</Show>
+										</button>
+									);
+								}}</Show>
+							</div>
+						);
+					}}</For>
+				</div>
+			</div>
+			<Show when={!settings.expanded}>
+				<div class="small mt-2" id={detailsId} role="status">
+					<Show
+						when={pins().get(active())}
+						keyed
+						fallback={
+							<div class="border-top pt-2 text-body-secondary">
+								Hover over a pin or click to select it.
+							</div>
+						}
+					>{pin => renderDetails(pin)}</Show>
+				</div>
+			</Show>
+			<Show when={settings.expanded}>
+				<Show when={selected()} keyed>{current =>
+					<Overlay
+						show
+						flip
+						rootClose
+						placement="auto"
+						transition={false}
+						offset={[0, 8]}
+						target={() => current.target}
+						onHide={e => {
+							if (e.type !== "click" || !e.composedPath().includes(current.target))
+								setSelected();
+						}}
+					>
+						<Popover id={detailsId}>
+							{renderDetails(current.pin)}
+						</Popover>
+					</Overlay>
+				}</Show>
+			</Show>
+		</div>
+	);
+};

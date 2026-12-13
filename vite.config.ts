@@ -19,6 +19,7 @@ const ROUTES = [
 	`/re/symbols`,
 	`/re/ptr89`,
 	`/re/c166-calculator`,
+	`/re/cpu-pinout`,
 
 	`/db`,
 	`/db/patches-map`,
