@@ -221,7 +221,7 @@ export const CpuPinout: Component<CpuPinoutProps> = (props) => {
 						</Button>
 						<Button
 							variant="outline-secondary"
-							title="Flip between top and bottom views"
+							title={settings.mirrored ? "Show PCB pads from above" : "Show balls on the underside of the chip"}
 							active={settings.mirrored}
 							aria-pressed={settings.mirrored}
 							onClick={() => setSettings("mirrored", !settings.mirrored)}

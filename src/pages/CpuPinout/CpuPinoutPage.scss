@@ -198,6 +198,8 @@ body:has(.cpu-pinout--full-page) {
 	}
 
 	&__top > svg {
+		background: url("../../assets/cpu-pcb.svg") center / cover;
+		padding: 4px;
 		transform: rotate(var(--rotation));
 	}
 

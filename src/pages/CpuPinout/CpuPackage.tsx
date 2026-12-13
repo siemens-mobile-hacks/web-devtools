@@ -54,8 +54,13 @@ export const CpuPackage: Component<CpuPackageProps> = (props) => {
 					}</For>
 				</svg>
 			</Show>
-			<figcaption class="text-body-secondary">
-				{props.mirrored ? "Bottom" : "Top"} · A1
+			<figcaption class="text-body-secondary" aria-live="polite">
+				<strong classList={{ "text-success-emphasis": !props.mirrored }}>
+					{props.mirrored ? "Chip bottom" : "Chip top"}
+				</strong>
+				{props.mirrored ? " · Balls" : " · PCB pads"}
+				<i class="bi bi-circle-fill text-warning ms-2 me-1" aria-hidden="true"></i>
+				A1
 			</figcaption>
 		</figure>
 	);
