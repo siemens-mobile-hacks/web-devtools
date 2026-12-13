@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+	<g transform="rotate(90 50 50)" font-family="Arial, sans-serif" fill="#ffffff">
+		<rect width="100" height="100" rx="3" fill="#233327"/>
+		<rect x="7" y="7" width="86" height="86" rx="12" fill="#736f7a" stroke="#14181a"/>
+		<rect x="13" y="14" width="74" height="72" rx="3" fill="#241d30" stroke="#15121b"/>
+		<path d="M20 22C13 28 19 33 31 32L29 21C27 18 24 18 22 19" fill="none" stroke="#ffffff" stroke-width="1.8"/>
+		<circle cx="24" cy="22" r="1.6"/>
+		<path d="M23 25h3l1 5h-3z"/>
+		<text x="36" y="33" font-size="18" font-weight="bold">8876</text>
+		<text x="16" y="51" font-size="16" font-weight="bold">V2.1</text>
+		<text x="38" y="80" font-size="15">8Q</text>
+		<text transform="translate(81 81) rotate(-90)" font-size="14">G0610</text>
+		<circle cx="24" cy="76" r="6" fill="#ffcf55"/>
+	</g>
+</svg>

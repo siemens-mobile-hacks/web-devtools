@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+	<g transform="rotate(90 50 50)" font-family="Arial, sans-serif" fill="#081521">
+		<rect x=".5" y=".5" width="99" height="99" rx="2" fill="#bfd0da" stroke="#435660"/>
+		<path d="M10 10C3 16 9 21 21 20L19 9C17 6 14 6 12 7" fill="none" stroke="#081521" stroke-width="1.8"/>
+		<circle cx="14" cy="10" r="1.6"/>
+		<path d="M13 13h3l1 5h-3z"/>
+		<text x="24" y="20" font-size="15" font-weight="bold">Infineon</text>
+		<text x="7" y="40" font-size="18" font-weight="bold">8876</text>
+		<text x="7" y="56" font-size="15">V2.1</text>
+		<text x="20" y="92" font-size="15">G0618</text>
+		<text transform="translate(93 93) rotate(-90)" font-size="12">EL613175S07</text>
+		<circle cx="11" cy="88" r="5" fill="#ffcf55" stroke="#081521"/>
+	</g>
+</svg>

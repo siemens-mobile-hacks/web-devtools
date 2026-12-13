@@ -1,7 +1,8 @@
-import { Component, createMemo, createSelector, createSignal, createUniqueId, For, Show } from "solid-js";
+import { Component, createMemo, createSelector, createSignal, createUniqueId, For, onCleanup, onMount, Show } from "solid-js";
 import { Button, ButtonGroup, Form, Overlay, Popover } from "solid-bootstrap";
 import { Metadata } from "@/api/pmb887x";
 import { useCpuPinoutStore } from "@/store/cpuPinoutStore";
+import { CpuPackage } from "./CpuPackage";
 import { getPackages, orientFootprint } from "./footprints";
 import { groupColor, pinStyle } from "./pinColors";
 import { Pin, PinDetails } from "./PinDetails";
@@ -14,6 +15,8 @@ interface CpuPinoutProps {
 
 export const CpuPinout: Component<CpuPinoutProps> = (props) => {
 	const [settings, setSettings] = useCpuPinoutStore();
+	const [fullPage, setFullPage] = createSignal(false);
+	const pageLabel = () => fullPage() ? "Exit full page" : "Full page";
 	const cpu = createMemo(() => {
 		const saved = props.metadata.cpus[settings.cpu];
 		return saved && getPackages(saved).length ? settings.cpu : props.initialCpu;
@@ -70,9 +73,32 @@ export const CpuPinout: Component<CpuPinoutProps> = (props) => {
 		}
 		return result;
 	});
+	const legendSize = createMemo(() => Math.max(...Object.values(props.metadata.cpus).flatMap(processor =>
+		getPackages(processor).map(name => {
+			const groups = new Set(Object.values(processor.pinouts[name]).map(pin => pin.group));
+			groups.delete("RESERVED");
+			return groups.size;
+		})
+	)));
 	const legend = createMemo(() => {
 		const used = new Set(Array.from(signals().values(), signal => signal.group));
 		return [...used].sort();
+	});
+
+	const emptySlots = createMemo(() => Array.from({ length: legendSize() - legend().length + (board() ? 0 : 1) }));
+
+	onMount(() => {
+		const handleKeyDown = (event: KeyboardEvent) => {
+			if (event.key !== "Escape" || event.defaultPrevented)
+				return;
+			if (!fullPage() || (settings.expanded && selected())) {
+				setSelected();
+			} else {
+				setFullPage(false);
+			}
+		};
+		window.addEventListener("keydown", handleKeyDown);
+		onCleanup(() => window.removeEventListener("keydown", handleKeyDown));
 	});
 
 	const changePackage = (processor: string, name = getPackages(props.metadata.cpus[processor])[0]) => {
@@ -111,36 +137,52 @@ export const CpuPinout: Component<CpuPinoutProps> = (props) => {
 	return (
 		<div
 			class="cpu-pinout"
-			classList={{ "cpu-pinout--fitted": !settings.expanded }}
-			onKeyDown={e => {
-				if (e.key === "Escape")
-					setSelected();
-			}}
+			classList={{ "cpu-pinout--fitted": !settings.expanded, "cpu-pinout--full-page": fullPage() }}
 		>
-			<div class="cpu-pinout__controls">
-				<div class="d-flex flex-wrap gap-1 align-items-center mb-2">
-					<Form.Select size="sm" class="w-auto" aria-label="CPU" onChange={e => changePackage(e.currentTarget.value)}>
+			<Button
+				class="cpu-pinout__full-page"
+				size="sm"
+				variant="outline-secondary"
+				title={pageLabel()}
+				aria-label={pageLabel()}
+				onClick={() => setFullPage(value => !value)}
+			>
+				<i class={fullPage() ? "bi bi-fullscreen-exit" : "bi bi-fullscreen"}></i>
+			</Button>
+			<div class="cpu-pinout__controls clearfix">
+				<CpuPackage
+					cpu={cpu()}
+					layout={layout()}
+					mirrored={settings.mirrored}
+					rotation={settings.rotation}
+				/>
+				<div class="cpu-pinout__toolbar mb-1">
+					<Form.Select
+						size="sm"
+						class="d-inline-block w-auto"
+						aria-label="CPU"
+						onChange={e => changePackage(e.currentTarget.value)}
+					>
 						<For each={Object.keys(props.metadata.cpus)}>{name =>
 							<option value={name} selected={cpu() === name} disabled={!getPackages(props.metadata.cpus[name]).length}>
 								{name.toUpperCase()}
 							</option>
 						}</For>
 					</Form.Select>
-					<Show when={packages().length > 1} fallback={<small>{bga().toUpperCase()}</small>}>
-						<Form.Select
-							size="sm"
-							class="w-auto"
-							aria-label="Package"
-							onChange={e => changePackage(cpu(), e.currentTarget.value)}
-						>
-							<For each={packages()}>{name =>
-								<option value={name} selected={bga() === name}>{name.toUpperCase()}</option>
-							}</For>
-						</Form.Select>
-					</Show>
 					<Form.Select
 						size="sm"
-						class="w-auto"
+						class="d-inline-block w-auto"
+						aria-label="Package"
+						disabled={packages().length === 1}
+						onChange={e => changePackage(cpu(), e.currentTarget.value)}
+					>
+						<For each={packages()}>{name =>
+							<option value={name} selected={bga() === name}>{name.toUpperCase()}</option>
+						}</For>
+					</Form.Select>
+					<Form.Select
+						size="sm"
+						class="cpu-pinout__board d-inline-block"
 						aria-label="CPU or board"
 						onChange={e => setSettings("board", e.currentTarget.value)}
 					>
@@ -151,7 +193,7 @@ export const CpuPinout: Component<CpuPinoutProps> = (props) => {
 					</Form.Select>
 					<Form.Select
 						size="sm"
-						class="w-auto"
+						class="d-inline-block w-auto"
 						aria-label="Pin function"
 						onChange={e => setSettings("mode", Number(e.currentTarget.value))}
 					>
@@ -179,6 +221,7 @@ export const CpuPinout: Component<CpuPinoutProps> = (props) => {
 						</Button>
 						<Button
 							variant="outline-secondary"
+							title="Flip between top and bottom views"
 							active={settings.mirrored}
 							aria-pressed={settings.mirrored}
 							onClick={() => setSettings("mirrored", !settings.mirrored)}
@@ -198,12 +241,12 @@ export const CpuPinout: Component<CpuPinoutProps> = (props) => {
 						id={gpioId}
 						type="switch"
 						label="GPIO numbers"
-						class="small mb-0"
+						class="d-inline-block small"
 						checked={settings.showGpio}
 						onChange={e => setSettings("showGpio", e.currentTarget.checked)}
 					/>
 				</div>
-				<div class="cpu-pinout__legend flex-wrap column-gap-2 small mb-2">
+				<div class="cpu-pinout__legend column-gap-2 small mb-2">
 					<span>
 						<i class="bi bi-circle-fill me-1 text-secondary"></i>
 						{mode() ? `No ALT${mode() - 1}` : "Unmapped"}
@@ -219,6 +262,9 @@ export const CpuPinout: Component<CpuPinoutProps> = (props) => {
 							<i class="bi bi-square-fill me-1" style={{ color: groupColor(group) }}></i>
 							{group}
 						</span>
+					}</For>
+					<For each={emptySlots()}>{() =>
+						<span aria-hidden="true" />
 					}</For>
 				</div>
 			</div>
