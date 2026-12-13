@@ -194,7 +194,6 @@ export const CpuPinout: Component<CpuPinoutProps> = (props) => {
 					>
 						{settings.expanded ? "Fit to screen" : "Full width"}
 					</Button>
-					<small class="text-body-secondary">{signals().size} of {layout().balls.size} balls mapped</small>
 					<Form.Check
 						id={gpioId}
 						type="switch"
