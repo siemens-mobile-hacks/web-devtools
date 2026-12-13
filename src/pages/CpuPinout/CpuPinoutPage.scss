@@ -157,11 +157,15 @@ body:has(.cpu-pinout--full-page) {
 		container-type: size;
 	}
 
-	&__unused-icon {
+	&__swatch, &__unused-icon {
 		display: inline-block;
 		width: 1em;
 		aspect-ratio: 1;
-		vertical-align: middle;
+		vertical-align: -0.125em;
+		border-radius: 0.15em;
+	}
+
+	&__unused-icon {
 		border: 1px dashed currentColor;
 		border-radius: 50%;
 	}

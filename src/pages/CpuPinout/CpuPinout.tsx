@@ -4,7 +4,7 @@ import { Metadata } from "@/api/pmb887x";
 import { useCpuPinoutStore } from "@/store/cpuPinoutStore";
 import { CpuPackage } from "./CpuPackage";
 import { getPackages, orientFootprint } from "./footprints";
-import { groupColor, pinStyle } from "./pinColors";
+import { groupOrder, pinStyle } from "./pinColors";
 import { Pin, PinDetails } from "./PinDetails";
 import { PinLabel } from "./PinLabel";
 
@@ -89,7 +89,7 @@ export const CpuPinout: Component<CpuPinoutProps> = (props) => {
 	)));
 	const legend = createMemo(() => {
 		const used = new Set(Array.from(signals().values(), signal => signal.group));
-		return [...used].sort();
+		return [...used].sort((a, b) => groupOrder.indexOf(a) - groupOrder.indexOf(b));
 	});
 
 	const emptySlots = createMemo(() => Array.from({ length: legendSize() - legend().length }));
@@ -297,7 +297,7 @@ export const CpuPinout: Component<CpuPinoutProps> = (props) => {
 					</span>
 					<For each={legend()}>{group =>
 						<span>
-							<i class="bi bi-square-fill me-1" style={{ color: groupColor(group) }}></i>
+							<i class="cpu-pinout__swatch me-1" style={pinStyle(group)}></i>
 							{group}
 						</span>
 					}</For>
