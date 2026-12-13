@@ -15,8 +15,7 @@ interface CpuPinoutProps {
 
 export const CpuPinout: Component<CpuPinoutProps> = (props) => {
 	const [settings, setSettings] = useCpuPinoutStore();
-	const [fullPage, setFullPage] = createSignal(false);
-	const pageLabel = () => fullPage() ? "Exit full page" : "Full page";
+	const pageLabel = () => settings.fullPage ? "Exit full page" : "Full page";
 	const cpu = createMemo(() => {
 		const saved = props.metadata.cpus[settings.cpu];
 		return saved && getPackages(saved).length ? settings.cpu : props.initialCpu;
@@ -99,10 +98,10 @@ export const CpuPinout: Component<CpuPinoutProps> = (props) => {
 		const handleKeyDown = (event: KeyboardEvent) => {
 			if (event.key !== "Escape" || event.defaultPrevented)
 				return;
-			if (!fullPage() || (settings.expanded && selected())) {
+			if (!settings.fullPage || (settings.expanded && selected())) {
 				setSelected();
 			} else {
-				setFullPage(false);
+				setSettings("fullPage", false);
 			}
 		};
 		window.addEventListener("keydown", handleKeyDown);
@@ -146,7 +145,7 @@ export const CpuPinout: Component<CpuPinoutProps> = (props) => {
 	return (
 		<div
 			class="cpu-pinout"
-			classList={{ "cpu-pinout--fitted": !settings.expanded, "cpu-pinout--full-page": fullPage() }}
+			classList={{ "cpu-pinout--fitted": !settings.expanded, "cpu-pinout--full-page": settings.fullPage }}
 		>
 			<Button
 				class="cpu-pinout__full-page"
@@ -154,9 +153,9 @@ export const CpuPinout: Component<CpuPinoutProps> = (props) => {
 				variant="outline-secondary"
 				title={pageLabel()}
 				aria-label={pageLabel()}
-				onClick={() => setFullPage(value => !value)}
+				onClick={() => setSettings("fullPage", !settings.fullPage)}
 			>
-				<i class={fullPage() ? "bi bi-fullscreen-exit" : "bi bi-fullscreen"}></i>
+				<i class={settings.fullPage ? "bi bi-fullscreen-exit" : "bi bi-fullscreen"}></i>
 			</Button>
 			<div class="cpu-pinout__controls clearfix">
 				<CpuPackage

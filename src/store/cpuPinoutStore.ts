@@ -11,6 +11,7 @@ interface CpuPinoutSettings {
 	hideUnused: boolean;
 	showTestPoints: boolean;
 	expanded: boolean;
+	fullPage: boolean;
 	rotation: number;
 	mirrored: boolean;
 }
@@ -25,6 +26,7 @@ const cpuPinoutStore = createRoot(() =>
 		hideUnused: false,
 		showTestPoints: false,
 		expanded: false,
+		fullPage: false,
 		rotation: 0,
 		mirrored: false,
 	}), { name: "cpuPinout" })

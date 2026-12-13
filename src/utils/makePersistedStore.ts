@@ -44,13 +44,14 @@ export function makePersistedStore<T>(store: [Store<T>, SetStoreFunction<T>], op
 		}
 	}
 
-	const updateStorage = debounce(() => {
+	const save = () => {
 		const serialized = serialize({
 			version,
 			state: unwrap(store[0]) as unknown,
 		} as PersistentStoreInternal);
 		storage.setItem(name, serialized);
-	}, debounceInterval);
+	};
+	const updateStorage = debounceInterval > 0 ? debounce(save, debounceInterval) : save;
 
 	const setWithPersistence: SetStoreFunction<T> = (...args: any) => {
 		(store[1] as any)(...args);
