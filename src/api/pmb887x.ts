@@ -9,7 +9,13 @@ export interface Cpu {
 	}>;
 }
 
+export interface BoardPin {
+	unused?: boolean;
+	test_points?: string[];
+}
+
 export interface Board {
+	pins: Record<string, BoardPin>;
 	cpu: string;
 	gpios: { orig_name: string; alias: string | null }[];
 }

@@ -26,14 +26,22 @@ export const CpuPinout: Component<CpuPinoutProps> = (props) => {
 	const boards = createMemo(() => Object.keys(props.metadata.boards).filter(name => props.metadata.boards[name].cpu === cpu()));
 	const board = createMemo(() => boards().includes(settings.board) ? settings.board : "");
 	const gpioId = createUniqueId();
+	const unusedId = createUniqueId();
+	const testPointsId = createUniqueId();
 	const detailsId = createUniqueId();
 	const [cursor, setCursor] = createSignal<{ name: string; row: number; column: number }>();
 	const [focused, setFocused] = createSignal("");
 	const [selected, setSelected] = createSignal<{ pin: Pin; target: HTMLButtonElement }>();
 	const isSelected = createSelector(() => selected()?.pin.ball);
-	const preview = () => settings.expanded ? "" : cursor()?.name ?? focused();
-	const active = () => selected()?.pin.ball ?? preview();
+	const preview = () => cursor()?.name ?? focused();
+	const isPreviewed = createSelector(preview);
+	const active = () => selected()?.pin.ball ?? (settings.expanded ? "" : preview());
 	const isActive = createSelector(active);
+	const boardPins = () => props.metadata.boards[board()]?.pins;
+	const boardPinList = createMemo(() => Object.values(boardPins() ?? {}));
+	const hasUnused = createMemo(() => boardPinList().some(pin => pin.unused));
+	const hasTestPoints = createMemo(() => boardPinList().some(pin => pin.test_points?.length));
+	const showTestPoints = () => hasTestPoints() && settings.showTestPoints;
 	const aliases = createMemo(() => new Map(
 		props.metadata.boards[board()]?.gpios.map(pin => [pin.orig_name, pin.alias ?? undefined])
 	));
@@ -85,7 +93,7 @@ export const CpuPinout: Component<CpuPinoutProps> = (props) => {
 		return [...used].sort();
 	});
 
-	const emptySlots = createMemo(() => Array.from({ length: legendSize() - legend().length + (board() ? 0 : 1) }));
+	const emptySlots = createMemo(() => Array.from({ length: legendSize() - legend().length }));
 
 	onMount(() => {
 		const handleKeyDown = (event: KeyboardEvent) => {
@@ -129,6 +137,7 @@ export const CpuPinout: Component<CpuPinoutProps> = (props) => {
 			mode={mode()}
 			group={signals().get(pin.ball)?.group}
 			alias={aliases().get(pin.name)}
+			boardPin={boardPins()?.[pin.name]}
 			expanded={settings.expanded}
 			onClear={selected() ? () => setSelected() : undefined}
 		/>
@@ -237,26 +246,56 @@ export const CpuPinout: Component<CpuPinoutProps> = (props) => {
 					>
 						{settings.expanded ? "Fit to screen" : "Full width"}
 					</Button>
+				</div>
+				<div
+					class="cpu-pinout__switches mb-1 border-top border-bottom"
+					role="group"
+					aria-label="Pin display"
+				>
 					<Form.Check
 						id={gpioId}
 						type="switch"
 						label="GPIO numbers"
-						class="d-inline-block small"
+						class="cpu-pinout__switch mb-0"
 						checked={settings.showGpio}
 						onChange={e => setSettings("showGpio", e.currentTarget.checked)}
 					/>
+					<Form.Check
+						id={unusedId}
+						type="switch"
+						label="Hide unused pins"
+						class="cpu-pinout__switch mb-0"
+						disabled={!hasUnused()}
+						checked={hasUnused() && settings.hideUnused}
+						onChange={e => setSettings("hideUnused", e.currentTarget.checked)}
+					/>
+					<Form.Check
+						id={testPointsId}
+						type="switch"
+						label="Show testpoints"
+						class="cpu-pinout__switch mb-0"
+						disabled={!hasTestPoints()}
+						checked={showTestPoints()}
+						onChange={e => setSettings("showTestPoints", e.currentTarget.checked)}
+					/>
 				</div>
-				<div class="cpu-pinout__legend column-gap-2 small mb-2">
+				<div class="cpu-pinout__legend small mb-1">
 					<span>
 						<i class="bi bi-circle-fill me-1 text-secondary"></i>
 						{mode() ? `No ALT${mode() - 1}` : "Unmapped"}
 					</span>
-					<Show when={board()}>
-						<span>
-							<i class="bi bi-circle me-1"></i>
-							Board alias
-						</span>
-					</Show>
+					<span classList={{ "invisible order-last": !board() }}>
+						<i class="bi bi-circle me-1"></i>
+						Board alias
+					</span>
+					<span classList={{ "invisible order-last": !hasUnused() }}>
+						<i class="cpu-pinout__unused-icon me-1"></i>
+						Unused
+					</span>
+					<span classList={{ "invisible order-last": !showTestPoints() }}>
+						<i class="bi bi-circle-fill text-primary me-1"></i>
+						Test point
+					</span>
 					<For each={legend()}>{group =>
 						<span>
 							<i class="bi bi-square-fill me-1" style={{ color: groupColor(group) }}></i>
@@ -302,22 +341,37 @@ export const CpuPinout: Component<CpuPinoutProps> = (props) => {
 									keyed
 								>{pin => {
 									const signal = () => signals().get(pin.ball);
+									const boardPin = () => boardPins()?.[pin.name];
+									const unused = () => boardPin()?.unused;
+									const outline = () => settings.hideUnused && unused();
+									const dimmed = () => unused() && !isSelected(pin.ball) && !isPreviewed(pin.ball);
 									const alias = () => aliases().get(pin.name);
-									const label = () => mode() ? signal()?.name : alias() || pin.name;
+									const label = () => {
+										if (!mode())
+											return alias() || pin.name;
+										if (!signal() && unused())
+											return pin.name;
+										return signal()?.name;
+									};
 									const description = () => [
 										pin.ball,
 										pin.name,
 										alias(),
+										unused() && "Unused",
+										boardPin()?.test_points?.join(", "),
 										pin.gpio && `GPIO ${pin.gpio.id}`,
 										mode() ? signal()?.name ?? `No ALT${mode() - 1}` : undefined,
 									].filter(Boolean).join(" · ");
 									return (
 										<button
-											style={pinStyle(signal()?.group)}
+											style={outline() ? undefined : pinStyle(signal()?.group, dimmed())}
 											class="cpu-pinout__ball"
 											classList={{
-												"cpu-pinout__ball--alias": !!alias(),
+												"cpu-pinout__ball--outline": outline(),
+												"cpu-pinout__ball--alias": !outline() && !!alias(),
 												"cpu-pinout__ball--unmapped": !signal(),
+												"cpu-pinout__ball--unused": !outline() && unused(),
+												"cpu-pinout__ball--tp": showTestPoints() && !!boardPin()?.test_points?.length,
 											}}
 											aria-label={description()}
 											aria-describedby={isActive(pin.ball) ? detailsId : undefined}
@@ -330,14 +384,16 @@ export const CpuPinout: Component<CpuPinoutProps> = (props) => {
 											onBlur={() => setFocused("")}
 											onClick={e => togglePin(pin, e.currentTarget)}
 										>
-											<Show
-												when={settings.showGpio && pin.gpio}
-												fallback={
-													<Show when={label()}>{name =>
-														<PinLabel name={name()} />
-													}</Show>
-												}
-											>{gpio => gpio().id}</Show>
+											<Show when={!outline()}>
+												<Show
+													when={settings.showGpio && pin.gpio}
+													fallback={
+														<Show when={label()}>{name =>
+															<PinLabel name={name()} />
+														}</Show>
+													}
+												>{gpio => gpio().id}</Show>
+											</Show>
 										</button>
 									);
 								}}</Show>

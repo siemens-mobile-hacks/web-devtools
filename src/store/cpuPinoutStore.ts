@@ -8,6 +8,8 @@ interface CpuPinoutSettings {
 	board: string;
 	mode: number;
 	showGpio: boolean;
+	hideUnused: boolean;
+	showTestPoints: boolean;
 	expanded: boolean;
 	rotation: number;
 	mirrored: boolean;
@@ -20,6 +22,8 @@ const cpuPinoutStore = createRoot(() =>
 		board: "",
 		mode: 0,
 		showGpio: false,
+		hideUnused: false,
+		showTestPoints: false,
 		expanded: false,
 		rotation: 0,
 		mirrored: false,

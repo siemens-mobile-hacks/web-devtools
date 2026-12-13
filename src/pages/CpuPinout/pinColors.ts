@@ -34,7 +34,13 @@ export function groupColor(group?: string) {
 	return group ? groupColors[group] ?? "#d9e8ff" : undefined;
 }
 
-export function pinStyle(group?: string) {
+export function pinStyle(group?: string, dimmed = false) {
+	if (dimmed) {
+		return {
+			background: group && `color-mix(in srgb, ${groupColor(group)} 20%, var(--bs-body-bg))`,
+			color: "var(--bs-secondary-color)",
+		};
+	}
 	return {
 		background: groupColor(group),
 		color: group === "POWER" || group === "GROUND" ? "#fff" : undefined,

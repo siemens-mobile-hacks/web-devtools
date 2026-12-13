@@ -1,5 +1,5 @@
 import { Component, For, Show } from "solid-js";
-import { Cpu } from "@/api/pmb887x";
+import { BoardPin, Cpu } from "@/api/pmb887x";
 import { pinStyle } from "./pinColors";
 
 export interface Pin {
@@ -14,6 +14,7 @@ interface PinDetailsProps {
 	group?: string;
 	mode: number;
 	alias?: string;
+	boardPin?: BoardPin;
 	expanded: boolean;
 	onClear?: () => void;
 }
@@ -31,6 +32,9 @@ export const PinDetails: Component<PinDetailsProps> = (props) => {
 				<strong class="pin-details__ball" style={pinStyle(props.group)}>{props.pin.ball}</strong>
 				<div class="text-break">
 					<strong class="font-monospace fs-6">{props.pin.name}</strong>
+					<Show when={props.boardPin?.unused}>
+						<span class="badge text-bg-secondary ms-1">Unused</span>
+					</Show>
 					<div class="text-body-secondary">
 						{props.group ?? `No ALT${props.mode - 1}`}
 						<Show when={props.pin.gpio}>{gpio => ` · GPIO ${gpio().id}`}</Show>
@@ -44,6 +48,15 @@ export const PinDetails: Component<PinDetailsProps> = (props) => {
 				<div class="d-flex flex-wrap justify-content-between gap-1 px-2 py-1 border-top">
 					<span class="text-body-secondary">Board alias</span>
 					<strong class="font-monospace text-break">{alias()}</strong>
+				</div>
+			}</Show>
+			<Show when={props.boardPin?.test_points?.join(", ")}>{points =>
+				<div class="d-flex flex-wrap justify-content-between gap-1 px-2 py-1 border-top">
+					<span class="text-body-secondary">
+						<i class="bi bi-circle-fill text-primary me-1"></i>
+						Test points
+					</span>
+					<strong class="font-monospace text-break">{points()}</strong>
 				</div>
 			}</Show>
 			<Show when={props.pin.gpio?.alt.length}>
