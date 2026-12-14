@@ -1,19 +1,12 @@
 import { createRoot } from "solid-js";
 import { createStore } from "solid-js/store";
 import { makePersistedStore } from "@/utils/makePersistedStore";
+import { defaultPinoutSettings, PinoutSettings } from "./pinoutSettings";
 
-interface CpuPinoutSettings {
+interface CpuPinoutSettings extends PinoutSettings {
 	cpu: string;
 	bga: string;
 	board: string;
-	mode: number;
-	showGpio: boolean;
-	hideUnused: boolean;
-	showTestPoints: boolean;
-	expanded: boolean;
-	fullPage: boolean;
-	rotation: number;
-	mirrored: boolean;
 }
 
 const cpuPinoutStore = createRoot(() =>
@@ -21,14 +14,7 @@ const cpuPinoutStore = createRoot(() =>
 		cpu: "",
 		bga: "",
 		board: "",
-		mode: 0,
-		showGpio: false,
-		hideUnused: false,
-		showTestPoints: false,
-		expanded: false,
-		fullPage: false,
-		rotation: 0,
-		mirrored: false,
+		...defaultPinoutSettings,
 	}), { name: "cpuPinout" })
 );
 

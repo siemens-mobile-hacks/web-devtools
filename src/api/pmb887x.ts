@@ -14,10 +14,19 @@ export interface BoardPin {
 	test_points?: string[];
 }
 
-export interface Board {
-	pins: Record<string, BoardPin>;
+export interface BoardChip {
+	type: string;
+	pins?: Record<string, BoardPin>;
+}
+
+export interface PhysicalBoard {
 	cpu: string;
-	gpios: { orig_name: string; alias: string | null }[];
+	chips: Record<string, BoardChip>;
+}
+
+export interface Board {
+	cpu: string;
+	gpios: { id: number; orig_name: string; alias: string | null; addr: number }[];
 }
 
 export interface Metadata {
@@ -25,8 +34,31 @@ export interface Metadata {
 	boards: Record<string, Board>;
 }
 
-export async function getCpuMetadata(): Promise<Metadata> {
-	const response = await fetch(`${PMB887X_DEV_API}/metadata.json`, { cache: "no-store" });
+export interface Chip {
+	name: string;
+	package?: string;
+	pins?: Record<string, string>;
+	grouped?: string[];
+	unnumbered?: string[];
+}
+
+export interface PinoutData {
+	metadata: Metadata;
+	boards: Record<string, PhysicalBoard>;
+	chips: Record<string, Chip>;
+}
+
+export async function getPinoutData(): Promise<PinoutData> {
+	const [metadata, { boards }, { chips }] = await Promise.all([
+		fetchMetadata<Metadata>("metadata.json"),
+		fetchMetadata<{ boards: Record<string, PhysicalBoard> }>("boards.json"),
+		fetchMetadata<{ chips: Record<string, Chip> }>("chips.json"),
+	]);
+	return { metadata, boards, chips };
+}
+
+async function fetchMetadata<T>(file: string): Promise<T> {
+	const response = await fetch(`${PMB887X_DEV_API}/${file}`, { cache: "no-store" });
 	if (!response.ok)
 		throw new Error(response.statusText);
 	return response.json();

@@ -1,0 +1,190 @@
+import { Component, createMemo, For, Show } from "solid-js";
+import { Form } from "solid-bootstrap";
+import { PinoutData } from "@/api/pmb887x";
+import { footprints } from "@/components/Pinout/cpuFootprints";
+import { orientFootprint } from "@/components/Pinout/footprint";
+import { Pin } from "@/components/Pinout/PinDetails";
+import { pinStyle } from "@/components/Pinout/pinColors";
+import { SignalMap } from "@/components/Pinout/SignalMap";
+import { useChipsStore } from "@/store/chipsStore";
+import { ChipPicker } from "./ChipPicker";
+import { chipFootprint, chipGroup } from "./chipPins";
+import { landPatterns } from "./landPatterns";
+import { orientPads, padFootprint } from "./padFootprints";
+
+interface ChipsProps {
+	data: PinoutData;
+	initialChip: string;
+}
+
+export const Chips: Component<ChipsProps> = (props) => {
+	const [settings, setSettings] = useChipsStore();
+	const board = () => props.data.boards[settings.board];
+	const reference = () => board()?.chips[settings.reference] ? settings.reference : board()?.cpu;
+	const device = () => board()?.chips[reference()];
+	const catalogId = () => props.data.chips[settings.chip] ? settings.chip : props.initialChip;
+	const chipId = () => device()?.type ?? catalogId();
+	const chip = createMemo(() => props.data.chips[chipId()]);
+	const bsp = () => board() && reference() === board().cpu ? props.data.metadata.boards[settings.board] : undefined;
+	const processor = createMemo(() => {
+		if (board() && reference() !== board().cpu)
+			return;
+		return props.data.metadata.cpus[bsp()?.cpu ?? chip()?.name.toLowerCase()];
+	});
+	const pkg = () => chip()?.package?.toLowerCase() ?? "";
+	const footprint = createMemo(() => {
+		const part = chip();
+		if (!part)
+			return;
+		if (pkg() in footprints)
+			return footprints[pkg()];
+		return chipFootprint(pkg(), part.pins) ?? padFootprint(chipId(), part);
+	});
+	const layout = createMemo(() => {
+		const shape = footprint();
+		if (!shape)
+			return;
+		if ("numbers" in shape)
+			return orientPads(shape, settings.rotation, settings.mirrored);
+		return orientFootprint(shape, settings.rotation, settings.mirrored);
+	});
+	const lands = () => footprint() ? undefined : landPatterns[chipId()];
+	const note = () => {
+		const shape = footprint();
+		return shape && "numbers" in shape ? shape.note : lands()?.note;
+	};
+	const pins = createMemo(() => {
+		const result = new Map<string, Pin>();
+		const pinout = processor()?.pinouts[pkg()];
+		const shape = footprint();
+		for (const [ball, name] of Object.entries(chip()?.pins ?? {})) {
+			if (name === "?" && shape && "balls" in shape && !shape.balls.has(ball))
+				continue;
+			if (shape && "numbers" in shape && shape.groundFrom && Number(ball) >= shape.groundFrom)
+				continue;
+			const group = pinout?.[name]?.group;
+			if (group === "RESERVED")
+				continue;
+			result.set(ball, {
+				ball,
+				name,
+				group: group ?? chipGroup(name),
+				gpio: processor()?.gpios[name],
+			});
+		}
+		const groups = chip()?.grouped;
+		if (shape && "numbers" in shape && groups?.length === 1 &&
+			groups[0] === `GND(1:${shape.numbers.length - result.size})`) {
+			for (const ball of shape.numbers) {
+				if (!result.has(ball))
+					result.set(ball, { ball, group: "GROUND", name: "GND" });
+			}
+		}
+		return result;
+	});
+	const picker = (
+		<div class="chips__controls">
+			<Form.Select
+				size="sm"
+				aria-label="Phone"
+				onChange={e => setSettings({ board: e.currentTarget.value, reference: "", mode: 0 })}
+			>
+				<option value="" selected={!board()}>All chips</option>
+				<For each={Object.keys(props.data.boards)}>{model =>
+					<option value={model} selected={model === settings.board}>{model}</option>
+				}</For>
+			</Form.Select>
+			<Show
+				when={board()}
+				fallback={
+					<ChipPicker
+						chips={props.data.chips}
+						selected={catalogId()}
+						onSelect={value => setSettings({ chip: value, mode: 0 })}
+					/>
+				}
+			>{model =>
+				<Form.Select
+					size="sm"
+					aria-label="Board chip"
+					onChange={e => setSettings({ reference: e.currentTarget.value, mode: 0 })}
+				>
+					<For each={Object.keys(model().chips)}>{ref =>
+						<option value={ref} selected={ref === reference()}>
+							{ref} · {props.data.chips[model().chips[ref].type]?.name ?? model().chips[ref].type}
+							{ref === model().cpu ? " (CPU)" : ""}
+						</option>
+					}</For>
+				</Form.Select>
+			}</Show>
+		</div>
+	);
+	const info = (
+		<div class="chips__info small">
+			<Show when={chip()} fallback={<span role="alert">Chip definition unavailable for {device()?.type}.</span>}>{part =>
+				<>
+					<Show when={device() && !device().pins}>
+						<div class="text-body-secondary">
+							No board pin data available.
+						</div>
+					</Show>
+					<Show when={note()}>{note =>
+						<div class="text-body-secondary">
+							{note()}
+						</div>
+					}</Show>
+					<Show when={part().grouped}>{items =>
+						<div class="text-body-secondary">
+							Grouped pins · {items().join(", ")}
+						</div>
+					}</Show>
+					<Show when={part().unnumbered}>{items =>
+						<div class="text-body-secondary">
+							Unnumbered pins · {items().join(", ")}
+						</div>
+					}</Show>
+				</>
+			}</Show>
+		</div>
+	);
+
+	return (
+		<div class="chips">
+			<SignalMap
+				pins={pins()}
+				layout={layout()}
+				lands={lands()}
+				settings={settings}
+				onChange={patch => setSettings(patch)}
+				name={chip()?.name ?? device()?.type}
+				packageName={chip()?.package}
+				selectors={picker}
+				info={info}
+				device={device()}
+				bsp={bsp()}
+			>
+				<dl class="chips__pins">
+					<For each={Array.from(pins().values()).sort((a, b) => Number(a.ball) - Number(b.ball))}>{pin => {
+						const connection = () => device()?.pins?.[pin.name];
+						return (
+							<div class="d-flex align-items-center gap-2 border-bottom py-1">
+								<dt class="chips__number" style={pinStyle(pin.group)}>
+									{pin.ball}
+								</dt>
+								<dd class="font-monospace text-break mb-0">
+									{pin.name}
+									<Show when={connection()?.unused}>
+										<span class="badge text-bg-secondary ms-1">Unused</span>
+									</Show>
+									<Show when={connection()?.test_points}>{points =>
+										<span class="text-primary ms-1">{points().join(", ")}</span>
+									}</Show>
+								</dd>
+							</div>
+						);
+					}}</For>
+				</dl>
+			</SignalMap>
+		</div>
+	);
+};

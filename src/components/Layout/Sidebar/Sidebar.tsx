@@ -29,6 +29,7 @@ export const Sidebar: Component<SidebarProps> = (props) => {
 				{ label: "Patterns finder", href: "/re/ptr89", icon: "bi bi-search" },
 				{ label: "C166 calculator", href: "/re/c166-calculator", icon: "bi bi-calculator" },
 				{ label: "CPU pinout", href: "/re/cpu-pinout", icon: "bi bi-cpu" },
+				{ label: "Chips", href: "/re/chips", icon: "bi bi-motherboard" },
 				{ label: "Download symbols", href: "/re/symbols", icon: "bi bi-download" }
 			]
 		},

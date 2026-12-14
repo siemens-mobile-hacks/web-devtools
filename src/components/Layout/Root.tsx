@@ -10,6 +10,7 @@ const SwilibMergeEditorPage = lazy(() => import("@/pages/SwilibMerge/SwilibMerge
 const ReFilesPage = lazy(() => import("@/pages/ReFiles/ReFilesPage"));
 const Ptr89Page = lazy(() => import("@/pages/Ptr89/Ptr89Page"));
 const C166CalculatorPage = lazy(() => import("@/pages/C166Calculator/C166CalculatorPage"));
+const ChipsPage = lazy(() => import("@/pages/Chips/ChipsPage"));
 const CpuPinoutPage = lazy(() => import("@/pages/CpuPinout/CpuPinoutPage"));
 
 export const Root: Component = () => {
@@ -30,6 +31,7 @@ export const Root: Component = () => {
 				<Route path="/re/ptr89" component={Ptr89Page} />
 				<Route path="/re/c166-calculator" component={C166CalculatorPage} />
 				<Route path="/re/cpu-pinout" component={CpuPinoutPage} />
+				<Route path="/re/chips" component={ChipsPage} />
 				<Route path="/re/symbols" component={ReFilesPage} />
 
 				{/* Legacy routes */}

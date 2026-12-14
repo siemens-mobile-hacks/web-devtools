@@ -1,0 +1,35 @@
+.chips {
+	&__controls {
+		display: grid;
+		gap: 0.25rem;
+		width: 100%;
+		max-width: 29rem;
+	}
+
+	&__info:not(:empty) {
+		margin-bottom: 0.5rem;
+	}
+
+	&__search, &__select {
+		flex: 1 1 7rem;
+		min-width: 0;
+	}
+
+	&__select {
+		flex-basis: 8rem;
+	}
+
+	&__pins {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+		column-gap: 1rem;
+		font-size: 0.875rem;
+	}
+
+	&__number {
+		min-width: 2.25rem;
+		text-align: center;
+		color: #111;
+		border-radius: 0.25rem;
+	}
+}

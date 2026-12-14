@@ -1,6 +1,6 @@
 import { Component, For, Show } from "solid-js";
-import { BoardPin, Cpu } from "@/api/pmb887x";
-import { pinStyle } from "./pinColors";
+import { Board, BoardPin, Cpu } from "@/api/pmb887x";
+import { PinSummary } from "./PinSummary";
 
 export interface Pin {
 	ball: string;
@@ -13,7 +13,7 @@ interface PinDetailsProps {
 	pin: Pin;
 	group?: string;
 	mode: number;
-	alias?: string;
+	gpio?: Board["gpios"][number];
 	boardPin?: BoardPin;
 	expanded: boolean;
 	onClear?: () => void;
@@ -26,25 +26,26 @@ const directions = {
 };
 
 export const PinDetails: Component<PinDetailsProps> = (props) => {
+	const subtitle = () => {
+		const label = props.group ?? `No ALT${props.mode - 1}`;
+		const id = props.gpio?.id ?? props.pin.gpio?.id;
+		if (id === undefined)
+			return label;
+		const address = props.gpio ? ` · 0x${props.gpio.addr.toString(16).toUpperCase()}` : "";
+		return `${label} · GPIO ${id}${address}`;
+	};
+
 	return (
-		<div class="pin-details rounded overflow-hidden" classList={{ border: !props.expanded }}>
-			<div class="d-flex align-items-center gap-2 p-2 bg-body-tertiary">
-				<strong class="pin-details__ball" style={pinStyle(props.group)}>{props.pin.ball}</strong>
-				<div class="text-break">
-					<strong class="font-monospace fs-6">{props.pin.name}</strong>
-					<Show when={props.boardPin?.unused}>
-						<span class="badge text-bg-secondary ms-1">Unused</span>
-					</Show>
-					<div class="text-body-secondary">
-						{props.group ?? `No ALT${props.mode - 1}`}
-						<Show when={props.pin.gpio}>{gpio => ` · GPIO ${gpio().id}`}</Show>
-					</div>
-				</div>
-				<Show when={props.onClear}>
-					<button type="button" class="btn-close ms-auto" aria-label="Clear selection" onClick={props.onClear} />
-				</Show>
-			</div>
-			<Show when={props.alias}>{alias =>
+		<PinSummary
+			ball={props.pin.ball}
+			name={props.pin.name}
+			group={props.group}
+			unused={props.boardPin?.unused}
+			subtitle={subtitle()}
+			expanded={props.expanded}
+			onClear={props.onClear}
+		>
+			<Show when={props.gpio?.alias}>{alias =>
 				<div class="d-flex flex-wrap justify-content-between gap-1 px-2 py-1 border-top">
 					<span class="text-body-secondary">Board alias</span>
 					<strong class="font-monospace text-break">{alias()}</strong>
@@ -63,9 +64,15 @@ export const PinDetails: Component<PinDetailsProps> = (props) => {
 				<table class="table table-sm align-middle mb-0 border-top">
 					<thead>
 						<tr>
-							<th scope="col" class="ps-2">Mode</th>
-							<th scope="col">Function</th>
-							<th scope="col" class="text-end pe-2">I/O</th>
+							<th scope="col" class="ps-2">
+								Mode
+							</th>
+							<th scope="col">
+								Function
+							</th>
+							<th scope="col" class="text-end pe-2">
+								I/O
+							</th>
 						</tr>
 					</thead>
 					<tbody>
@@ -93,6 +100,6 @@ export const PinDetails: Component<PinDetailsProps> = (props) => {
 					</tbody>
 				</table>
 			</Show>
-		</div>
+		</PinSummary>
 	);
 };
