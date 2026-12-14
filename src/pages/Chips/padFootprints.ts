@@ -135,29 +135,39 @@ function perimeterPads(pattern: PadPattern, pkg?: string): PadTemplate {
 export function padFootprint(id: string, chip: Chip) {
 	const pattern = byChip[id] ?? byPackage[chip.package ?? ""];
 	const template = padTemplates[id] ?? (pattern && perimeterPads(pattern, chip.package));
-	const pins = chip.pins;
-	if (!template || !pins)
+	if (!template)
 		return;
-	const count = template.positions.length + (template.exposed ? 1 : 0);
-	const numbers = Array.from({ length: count }, (_, i) => String(i + 1));
-	const assigned = Object.keys(pins);
+	let pins = chip.pins;
+	if (!pins && template.unnumbered && chip.unnumbered?.length === template.unnumbered.length &&
+		template.unnumbered.every(name => chip.unnumbered?.includes(name))) {
+		pins = Object.fromEntries(template.unnumbered.map((name, i) => [i + 1, name]));
+	}
+	if (!pins)
+		return;
+	const extra = Object.keys(template.extraPins ?? {});
+	const count = template.positions.length + (template.exposed ? 1 : 0) - extra.length;
+	const unplaced = template.unplaced ?? [];
+	const numbers = Array.from({ length: count + unplaced.length }, (_, i) => String(i + 1))
+		.filter(number => !unplaced.includes(number));
+	const assigned = Object.keys(pins).filter(number => !unplaced.includes(number));
 	if (assigned.length !== count && !chip.grouped?.length)
 		return;
 	for (const number of assigned) {
-		const index = Number(number) - 1;
-		if (numbers[index] !== number)
+		if (!numbers.includes(number))
 			return;
-		if (template.groundFrom && Number(number) >= template.groundFrom && !/^G(?:ND)?[0-9]*$/.test(pins[number]))
+		if (template.groundFrom && Number(number) >= template.groundFrom && !/^G(?:ND)?-?[0-9]*$/.test(pins[number]))
 			return;
 	}
-	return { ...template, numbers };
+	numbers.push(...extra);
+	return { ...template, numbers, pins: { ...pins, ...template.extraPins } };
 }
 
 export function orientPads(shape: NonNullable<ReturnType<typeof padFootprint>>, rotation: number, mirrored: boolean): PadLayout {
 	const { width, height } = shape;
 	const sideways = rotation % 180 !== 0;
 	const areas = new Map<string, string>();
-	for (const [index, position] of shape.positions.entries()) {
+	const positions = shape.positions.concat(shape.unassigned ?? []);
+	for (const [index, position] of positions.entries()) {
 		let [x, y, w = 1, h = 1] = position;
 		for (let angle = 0; angle < rotation; angle += 90) {
 			const extent = angle % 180 ? width : height;
@@ -167,14 +177,14 @@ export function orientPads(shape: NonNullable<ReturnType<typeof padFootprint>>, 
 			x = (sideways ? height : width) - x - w;
 		const row = Math.round(y * 2) + 1;
 		const column = Math.round(x * 2) + 1;
-		areas.set(shape.numbers[index], `${row} / ${column} / span ${h * 2} / span ${w * 2}`);
+		areas.set(shape.numbers[index] ?? `pad-${index}`, `${row} / ${column} / span ${h * 2} / span ${w * 2}`);
 	}
 	if (shape.exposed)
 		areas.set(String(shape.numbers.length), "4 / 4 / -4 / -4");
 	return {
 		width: sideways ? height : width,
 		height: sideways ? width : height,
-		cells: shape.numbers,
+		cells: Array.from(areas.keys()),
 		round: shape.round,
 		groundFrom: shape.groundFrom,
 		areas,

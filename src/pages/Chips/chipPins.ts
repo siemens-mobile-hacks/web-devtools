@@ -28,7 +28,7 @@ const chipPackages: Partial<Record<string, Footprint>> = {
 };
 
 export function chipGroup(name: string) {
-	if (/^(?:GND|VSS)(?:-?\d+|_.*)?$/i.test(name) || /^(?:[ABDP]|RF_?)GND\d*$/i.test(name))
+	if (/^(?:GND|VSS)(?:-?\d+|_.*)?$/i.test(name) || /^(?:[ABDP]|RF_?|SW)GND\d*$/i.test(name))
 		return "GROUND";
 	if (/^(?:VCC|VDD)(?:\d+|_.*)?$/i.test(name))
 		return "POWER";

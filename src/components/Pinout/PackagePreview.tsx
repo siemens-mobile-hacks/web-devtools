@@ -5,14 +5,12 @@ import Pmb8876 from "@/assets/pmb8876.svg";
 import Pmb8876G0618 from "@/assets/pmb8876-g0618.svg";
 import type { PinLayout } from "./footprint";
 import { PackageContacts } from "./PackageContacts";
-import { LandPattern, PackageLands } from "./PackageLands";
 import { PackagePads } from "./PackagePads";
 
 interface PackagePreviewProps {
 	name: string;
 	packageName?: string;
 	layout?: PinLayout;
-	lands?: LandPattern;
 	mirrored: boolean;
 	rotation: number;
 }
@@ -21,8 +19,6 @@ export const PackagePreview: Component<PackagePreviewProps> = (props) => {
 	const dimensions = createMemo(() => {
 		if (props.layout)
 			return props.layout;
-		if (props.lands)
-			return props.lands;
 		const size = props.packageName?.match(/(\d+(?:\.\d+)?)x(\d+(?:\.\d+)?) mm/i);
 		return size ? { width: Number(size[1]), height: Number(size[2]) } : { width: 1, height: 1 };
 	});
@@ -90,9 +86,6 @@ export const PackagePreview: Component<PackagePreviewProps> = (props) => {
 						</Switch>
 					</div>
 				</Show>
-				<Show when={props.lands}>{pattern =>
-					<PackageLands pattern={pattern()} />
-				}</Show>
 				<Show when={props.layout}>{layout =>
 					<PackageContacts layout={layout()} mirrored={props.mirrored} />
 				}</Show>
@@ -106,7 +99,7 @@ export const PackagePreview: Component<PackagePreviewProps> = (props) => {
 					when={props.layout}
 					fallback={
 						<div class="text-body-secondary">
-							{props.lands ? "PCB pads · Mapping unknown" : "Pin positions unknown"}
+							Pin positions unknown
 						</div>
 					}
 				>

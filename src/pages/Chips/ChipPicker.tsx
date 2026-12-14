@@ -1,6 +1,5 @@
-import { Component, createMemo, createSignal, For, Show } from "solid-js";
-import { Form } from "solid-bootstrap";
-import { Chip } from "@/api/pmb887x";
+import { Component, createEffect, createMemo, createSignal, createUniqueId, For, Show } from "solid-js";
+import type { Chip } from "@/api/pmb887x";
 
 interface ChipPickerProps {
 	chips: Record<string, Chip>;
@@ -9,52 +8,125 @@ interface ChipPickerProps {
 }
 
 export const ChipPicker: Component<ChipPickerProps> = (props) => {
-	const [query, setQuery] = createSignal("");
-	const matches = createMemo(() => {
-		const filter = query().trim().toLowerCase();
-		return Object.keys(props.chips).filter(id => {
-			const chip = props.chips[id];
-			return [id, chip.name, chip.package].some(value => value?.toLowerCase().includes(filter));
-		});
+	let input!: HTMLInputElement;
+	const listId = createUniqueId();
+	const [query, setQuery] = createSignal<string>();
+	const [index, setIndex] = createSignal(0);
+	const open = () => query() !== undefined;
+	const labels = createMemo(() => {
+		const labels: Record<string, string> = {};
+		const seen = new Map<string, string>();
+		for (const [id, chip] of Object.entries(props.chips)) {
+			const label = chip.package ? `${chip.name} · ${chip.package}` : chip.name;
+			const previous = seen.get(label);
+			if (previous) {
+				labels[previous] = `${label} · ${previous}`;
+				labels[id] = `${label} · ${id}`;
+			} else {
+				seen.set(label, id);
+				labels[id] = label;
+			}
+		}
+		return labels;
 	});
-	const select = (id: string) => {
-		props.onSelect(id);
+	const matches = createMemo(() => {
+		const filter = query()?.trim().toLowerCase();
+		const ids = Object.keys(labels());
+		if (!filter)
+			return ids;
+		return ids.filter(id => id.toLowerCase().includes(filter) || labels()[id].toLowerCase().includes(filter));
+	});
+	const active = () => matches()[index()];
+	const showList = () => {
+		if (open())
+			return;
+		setIndex(matches().indexOf(props.selected));
 		setQuery("");
 	};
+	const close = () => {
+		setQuery(undefined);
+		input.select();
+	};
+	const select = (id: string) => {
+		props.onSelect(id);
+		close();
+	};
+	const handleKeyDown = (event: KeyboardEvent) => {
+		if (event.isComposing)
+			return;
+		if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+			event.preventDefault();
+			showList();
+			const step = event.key === "ArrowDown" ? 1 : -1;
+			setIndex(i => Math.max(0, Math.min(matches().length - 1, i + step)));
+		} else if (open() && event.key === "Enter") {
+			event.preventDefault();
+			if (active())
+				select(active());
+		} else if (open() && event.key === "Escape") {
+			event.preventDefault();
+			close();
+		}
+	};
+
+	createEffect(() => {
+		if (open() && active())
+			document.getElementById(`${listId}-${active()}`)?.scrollIntoView({ block: "nearest" });
+	});
 
 	return (
-		<div class="d-flex flex-wrap gap-1">
+		<div class="chip-picker">
 			<input
-				type="search"
-				class="chips__search form-control form-control-sm"
-				aria-label="Search chips by name or package"
-				placeholder="Name or package"
-				value={query()}
-				onInput={e => setQuery(e.currentTarget.value)}
-				onKeyDown={e => {
-					if (e.key === "Enter" && matches().length)
-						select(matches()[0]);
-				}}
-			/>
-			<Form.Select
-				size="sm"
-				class="chips__select"
+				ref={input}
+				type="text"
+				class="form-select form-select-sm"
+				role="combobox"
 				aria-label="Chip"
-				disabled={!matches().length}
-				onChange={e => select(e.currentTarget.value)}
-			>
-				<Show when={query()}>
-					<option selected disabled value="">
-						{matches().length ? `Select chip (${matches().length})` : "No matches"}
-					</option>
-				</Show>
-				<For each={matches()}>{id =>
-					<option value={id} selected={!query() && props.selected === id}>
-						{props.chips[id].name}
-						<Show when={props.chips[id].package}>{pkg => ` · ${pkg()}`}</Show>
-					</option>
-				}</For>
-			</Form.Select>
+				aria-autocomplete="list"
+				aria-expanded={open()}
+				aria-controls={open() ? listId : undefined}
+				aria-activedescendant={open() && active() ? `${listId}-${active()}` : undefined}
+				autocomplete="off"
+				placeholder="Search by name or package"
+				value={query() ?? labels()[props.selected]}
+				onFocus={showList}
+				onClick={showList}
+				onBlur={() => setQuery(undefined)}
+				onInput={e => {
+					setQuery(e.currentTarget.value);
+					setIndex(0);
+				}}
+				on:keydown={handleKeyDown}
+			/>
+			<Show when={open()}>
+				<div
+					id={listId}
+					role="listbox"
+					aria-label="Chips"
+					class="chip-picker__menu dropdown-menu show shadow-sm"
+					onMouseDown={e => e.preventDefault()}
+				>
+					<For
+						each={matches()}
+						fallback={
+							<div class="dropdown-item-text text-body-secondary" role="status">
+								No matches
+							</div>
+						}
+					>{id =>
+						<div
+							id={`${listId}-${id}`}
+							role="option"
+							aria-selected={id === props.selected}
+							class="dropdown-item text-wrap text-break"
+							classList={{ active: active() === id }}
+							onClick={() => select(id)}
+						>
+							{labels()[id]}
+						</div>
+					}</For>
+				</div>
+			</Show>
 		</div>
 	);
 };

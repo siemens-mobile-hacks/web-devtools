@@ -9,7 +9,6 @@ import { SignalMap } from "@/components/Pinout/SignalMap";
 import { useChipsStore } from "@/store/chipsStore";
 import { ChipPicker } from "./ChipPicker";
 import { chipFootprint, chipGroup } from "./chipPins";
-import { landPatterns } from "./landPatterns";
 import { orientPads, padFootprint } from "./padFootprints";
 
 interface ChipsProps {
@@ -48,35 +47,36 @@ export const Chips: Component<ChipsProps> = (props) => {
 			return orientPads(shape, settings.rotation, settings.mirrored);
 		return orientFootprint(shape, settings.rotation, settings.mirrored);
 	});
-	const lands = () => footprint() ? undefined : landPatterns[chipId()];
-	const note = () => {
+	const pads = () => {
 		const shape = footprint();
-		return shape && "numbers" in shape ? shape.note : lands()?.note;
+		return shape && "numbers" in shape ? shape : undefined;
 	};
 	const pins = createMemo(() => {
 		const result = new Map<string, Pin>();
 		const pinout = processor()?.pinouts[pkg()];
 		const shape = footprint();
-		for (const [ball, name] of Object.entries(chip()?.pins ?? {})) {
+		const pattern = pads();
+		for (const [ball, name] of Object.entries(pattern?.pins ?? chip()?.pins ?? {})) {
 			if (name === "?" && shape && "balls" in shape && !shape.balls.has(ball))
 				continue;
-			if (shape && "numbers" in shape && shape.groundFrom && Number(ball) >= shape.groundFrom)
+			if (pattern?.unplaced?.includes(ball) || (pattern?.groundFrom && Number(ball) >= pattern.groundFrom))
 				continue;
 			const group = pinout?.[name]?.group;
 			if (group === "RESERVED")
 				continue;
+			const signal = pattern?.datasheet?.[ball] ?? name;
 			result.set(ball, {
 				ball,
-				name,
-				group: group ?? chipGroup(name),
+				name: signal,
+				schematicName: signal !== name ? name : undefined,
+				group: group ?? chipGroup(signal),
 				gpio: processor()?.gpios[name],
 			});
 		}
 		const groups = chip()?.grouped;
-		if (shape && "numbers" in shape && groups?.length === 1 &&
-			groups[0] === `GND(1:${shape.numbers.length - result.size})`) {
-			for (const ball of shape.numbers) {
-				if (!result.has(ball))
+		if (pattern && groups?.length === 1 && groups[0] === `GND(1:${pattern.numbers.length - result.size})`) {
+			for (const ball of pattern.numbers) {
+				if (!result.has(ball) && !(pattern.groundFrom && Number(ball) >= pattern.groundFrom))
 					result.set(ball, { ball, group: "GROUND", name: "GND" });
 			}
 		}
@@ -128,17 +128,35 @@ export const Chips: Component<ChipsProps> = (props) => {
 							No board pin data available.
 						</div>
 					</Show>
-					<Show when={note()}>{note =>
+					<Show when={pads()?.inferred}>
+						<span class="badge text-bg-warning mb-1">Inferred layout</span>
+					</Show>
+					<Show when={pads()?.note}>{note =>
 						<div class="text-body-secondary">
 							{note()}
 						</div>
+					}</Show>
+					<Show when={pads()?.note && part().pins}>{source =>
+						<details>
+							<summary>
+								Original pin list
+							</summary>
+							<For each={Object.entries(source())}>{([number, name]) =>
+								<div class="font-monospace text-break">
+									{number} · {name}
+									<Show when={pads()?.unplaced?.includes(number)}>
+										<span class="badge text-bg-secondary ms-1">Not mapped</span>
+									</Show>
+								</div>
+							}</For>
+						</details>
 					}</Show>
 					<Show when={part().grouped}>{items =>
 						<div class="text-body-secondary">
 							Grouped pins · {items().join(", ")}
 						</div>
 					}</Show>
-					<Show when={part().unnumbered}>{items =>
+					<Show when={!pads()?.unnumbered && part().unnumbered}>{items =>
 						<div class="text-body-secondary">
 							Unnumbered pins · {items().join(", ")}
 						</div>
@@ -153,7 +171,6 @@ export const Chips: Component<ChipsProps> = (props) => {
 			<SignalMap
 				pins={pins()}
 				layout={layout()}
-				lands={lands()}
 				settings={settings}
 				onChange={patch => setSettings(patch)}
 				name={chip()?.name ?? device()?.type}

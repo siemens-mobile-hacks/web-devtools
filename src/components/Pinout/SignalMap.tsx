@@ -3,7 +3,6 @@ import { Form } from "solid-bootstrap";
 import { Board, BoardChip } from "@/api/pmb887x";
 import type { PinoutSettings } from "@/store/pinoutSettings";
 import type { PinLayout } from "./footprint";
-import type { LandPattern } from "./PackageLands";
 import { PackagePreview } from "./PackagePreview";
 import { Pin, PinDetails } from "./PinDetails";
 import { PinDisplay, PinGrid } from "./PinGrid";
@@ -13,7 +12,6 @@ import { groupOrder, pinStyle } from "./pinColors";
 interface SignalMapProps {
 	pins: Map<string, Pin>;
 	layout?: PinLayout;
-	lands?: LandPattern;
 	children?: JSX.Element;
 	settings: PinoutSettings;
 	onChange: (patch: Partial<PinoutSettings>) => void;
@@ -30,15 +28,10 @@ export const SignalMap: Component<SignalMapProps> = (props) => {
 	const gpioId = createUniqueId();
 	const unusedId = createUniqueId();
 	const testPointsId = createUniqueId();
-	const boardPins = () => props.device?.pins;
-	const boardPinList = createMemo(() => {
-		const connections = boardPins();
-		if (!connections)
-			return [];
-		return Array.from(props.pins.values(), pin => connections[pin.name]).filter(Boolean);
-	});
-	const hasUnused = createMemo(() => boardPinList().some(pin => pin.unused));
-	const hasTestPoints = createMemo(() => boardPinList().some(pin => pin.test_points?.length));
+	const connection = (pin: Pin) => props.device?.pins?.[pin.schematicName ?? pin.name];
+	const boardPinList = createMemo(() => props.device?.pins ? Array.from(props.pins.values(), connection) : []);
+	const hasUnused = createMemo(() => boardPinList().some(pin => pin?.unused));
+	const hasTestPoints = createMemo(() => boardPinList().some(pin => pin?.test_points?.length));
 	const showTestPoints = () => hasTestPoints() && props.settings.showTestPoints;
 	const gpios = createMemo(() => new Map(props.bsp?.gpios.map(pin => [pin.orig_name, pin])));
 	const modes = createMemo(() => {
@@ -74,7 +67,7 @@ export const SignalMap: Component<SignalMapProps> = (props) => {
 
 	const display = (pin: Pin): PinDisplay => {
 		const signal = signals().get(pin.ball);
-		const boardPin = boardPins()?.[pin.name];
+		const boardPin = connection(pin);
 		const gpio = gpios().get(pin.name);
 		const alias = gpio?.alias;
 		const number = gpio?.id ?? pin.gpio?.id;
@@ -95,6 +88,7 @@ export const SignalMap: Component<SignalMapProps> = (props) => {
 			description: [
 				pin.ball,
 				pin.name,
+				pin.schematicName && `Schematic ${pin.schematicName}`,
 				alias,
 				boardPin?.unused && "Unused",
 				boardPin?.test_points?.join(", "),
@@ -110,7 +104,7 @@ export const SignalMap: Component<SignalMapProps> = (props) => {
 			mode={mode()}
 			group={signals().get(pin.ball)?.group}
 			gpio={gpios().get(pin.name)}
-			boardPin={boardPins()?.[pin.name]}
+			boardPin={connection(pin)}
 			expanded={props.settings.expanded}
 			onClear={onClear}
 		/>
@@ -175,7 +169,6 @@ export const SignalMap: Component<SignalMapProps> = (props) => {
 						name={props.name}
 						packageName={props.packageName}
 						layout={props.layout}
-						lands={props.lands}
 						mirrored={!!props.layout && props.settings.mirrored}
 						rotation={props.layout ? props.settings.rotation : 0}
 					/>

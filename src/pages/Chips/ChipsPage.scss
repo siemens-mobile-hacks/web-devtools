@@ -10,15 +10,6 @@
 		margin-bottom: 0.5rem;
 	}
 
-	&__search, &__select {
-		flex: 1 1 7rem;
-		min-width: 0;
-	}
-
-	&__select {
-		flex-basis: 8rem;
-	}
-
 	&__pins {
 		display: grid;
 		grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
@@ -31,5 +22,25 @@
 		text-align: center;
 		color: #111;
 		border-radius: 0.25rem;
+	}
+}
+
+.chip-picker {
+	position: relative;
+	min-width: 0;
+
+	&__menu {
+		--bs-dropdown-font-size: 0.875rem;
+		--bs-dropdown-item-padding-x: 0.5rem;
+		width: 100%;
+		min-width: 0;
+		max-height: min(45dvh, 18rem);
+		overflow-y: auto;
+		overscroll-behavior: contain;
+		margin-top: 0.125rem;
+
+		[role="option"] {
+			cursor: pointer;
+		}
 	}
 }

@@ -5,6 +5,7 @@ import { PinSummary } from "./PinSummary";
 export interface Pin {
 	ball: string;
 	name: string;
+	schematicName?: string;
 	group: string;
 	gpio?: Cpu["gpios"][string];
 }
@@ -45,6 +46,12 @@ export const PinDetails: Component<PinDetailsProps> = (props) => {
 			expanded={props.expanded}
 			onClear={props.onClear}
 		>
+			<Show when={props.pin.schematicName}>{name =>
+				<div class="d-flex flex-wrap justify-content-between gap-1 px-2 py-1 border-top">
+					<span class="text-body-secondary">Schematic</span>
+					<strong class="font-monospace text-break">{name()}</strong>
+				</div>
+			}</Show>
 			<Show when={props.gpio?.alias}>{alias =>
 				<div class="d-flex flex-wrap justify-content-between gap-1 px-2 py-1 border-top">
 					<span class="text-body-secondary">Board alias</span>

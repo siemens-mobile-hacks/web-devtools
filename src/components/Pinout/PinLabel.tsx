@@ -8,6 +8,9 @@ export const PinLabel: Component<PinLabelProps> = (props) => {
 	const lines = createMemo(() => {
 		if (props.name.length <= 4)
 			return [props.name];
+		const bands = props.name.split("/");
+		if (bands.length > 2)
+			return bands;
 		return props.name
 			.replace(/^(DSP|CLK|TRACE|PIPE)(IN|OUT|PKT|STAT)/, "$1_$2")
 			.split(/:|_(?!N$)/);
