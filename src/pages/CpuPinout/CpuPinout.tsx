@@ -1,6 +1,7 @@
 import { Component, createMemo, For } from "solid-js";
 import { Form } from "solid-bootstrap";
 import { PinoutData } from "@/api/pmb887x";
+import { cpuPhotos, PhotoMatch } from "@/components/Pinout/chipPhotoData";
 import { footprints, getPackages } from "@/components/Pinout/cpuFootprints";
 import { orientFootprint } from "@/components/Pinout/footprint";
 import { Pin } from "@/components/Pinout/PinDetails";
@@ -52,6 +53,12 @@ export const CpuPinout: Component<CpuPinoutProps> = (props) => {
 		})
 	)));
 
+	const photoMatch = createMemo<PhotoMatch | undefined>(() => {
+		const photo = cpuPhotos[`${cpu()}-${bga()}`];
+		if (photo)
+			return { type: "strict", photo };
+	});
+
 	const changePackage = (processor: string, name = getPackages(props.data.metadata.cpus[processor])[0]) => {
 		setSettings({
 			cpu: processor,
@@ -71,6 +78,7 @@ export const CpuPinout: Component<CpuPinoutProps> = (props) => {
 			onChange={patch => setSettings(patch)}
 			name={cpu().toUpperCase()}
 			packageName={bga().toUpperCase()}
+			photoMatch={photoMatch()}
 			selectors={
 				<>
 					<Form.Select

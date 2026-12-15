@@ -1,8 +1,10 @@
 import { Component, createEffect, createMemo, createSignal, createUniqueId, For, Show } from "solid-js";
 import type { Chip } from "@/api/pmb887x";
+import type { PhotoMatch } from "@/components/Pinout/chipPhotoData";
 
 interface ChipPickerProps {
 	chips: Record<string, Chip>;
+	photos: Record<string, PhotoMatch | undefined>;
 	selected: string;
 	onSelect: (id: string) => void;
 }
@@ -34,7 +36,15 @@ export const ChipPicker: Component<ChipPickerProps> = (props) => {
 		const ids = Object.keys(labels());
 		if (!filter)
 			return ids;
-		return ids.filter(id => id.toLowerCase().includes(filter) || labels()[id].toLowerCase().includes(filter));
+		return ids.filter(id => {
+			if (id.toLowerCase().includes(filter) || labels()[id].toLowerCase().includes(filter))
+				return true;
+			const match = props.photos[id];
+			if (match?.type !== "strict")
+				return false;
+			const photo = match.photo;
+			return photo.marking.toLowerCase().includes(filter) || photo.reference?.toLowerCase().includes(filter);
+		});
 	});
 	const active = () => matches()[index()];
 	const showList = () => {
@@ -122,6 +132,16 @@ export const ChipPicker: Component<ChipPickerProps> = (props) => {
 							classList={{ active: active() === id }}
 							onClick={() => select(id)}
 						>
+							<Show when={props.photos[id]}>{match =>
+								<i
+									class="bi me-1"
+									classList={{
+										"bi-camera-fill": match().type === "strict",
+										"bi-camera": match().type === "weak",
+									}}
+									title={match().type === "strict" ? "Model photos" : "Package example"}
+								></i>
+							}</Show>
 							{labels()[id]}
 						</div>
 					}</For>

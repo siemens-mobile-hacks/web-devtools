@@ -3,6 +3,7 @@ import { Form } from "solid-bootstrap";
 import { Board, BoardChip } from "@/api/pmb887x";
 import type { PinoutSettings } from "@/store/pinoutSettings";
 import type { PinLayout } from "./footprint";
+import type { PhotoMatch } from "./chipPhotoData";
 import { PackagePreview } from "./PackagePreview";
 import { Pin, PinDetails } from "./PinDetails";
 import { PinDisplay, PinGrid } from "./PinGrid";
@@ -20,6 +21,7 @@ interface SignalMapProps {
 	legendSize?: number;
 	name: string;
 	packageName?: string;
+	photoMatch?: PhotoMatch;
 	selectors: JSX.Element;
 	info?: JSX.Element;
 }
@@ -73,7 +75,7 @@ export const SignalMap: Component<SignalMapProps> = (props) => {
 		const number = gpio?.id ?? pin.gpio?.id;
 		let label = signal?.name;
 		if (!mode()) {
-			label = alias || pin.name;
+			label = pin.group === "Contact" ? pin.ball : alias || pin.name;
 		} else if (!signal && boardPin?.unused) {
 			label = pin.name;
 		}
@@ -168,6 +170,7 @@ export const SignalMap: Component<SignalMapProps> = (props) => {
 					<PackagePreview
 						name={props.name}
 						packageName={props.packageName}
+						photoMatch={props.photoMatch}
 						layout={props.layout}
 						mirrored={!!props.layout && props.settings.mirrored}
 						rotation={props.layout ? props.settings.rotation : 0}

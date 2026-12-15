@@ -10,10 +10,10 @@ import { useChipsStore } from "@/store/chipsStore";
 import { ChipPicker } from "./ChipPicker";
 import { chipFootprint, chipGroup } from "./chipPins";
 import { orientPads, padFootprint } from "./padFootprints";
+import { matchPhoto, photoChips } from "./photoChips";
 
 interface ChipsProps {
 	data: PinoutData;
-	initialChip: string;
 }
 
 export const Chips: Component<ChipsProps> = (props) => {
@@ -21,9 +21,20 @@ export const Chips: Component<ChipsProps> = (props) => {
 	const board = () => props.data.boards[settings.board];
 	const reference = () => board()?.chips[settings.reference] ? settings.reference : board()?.cpu;
 	const device = () => board()?.chips[reference()];
-	const catalogId = () => props.data.chips[settings.chip] ? settings.chip : props.initialChip;
+	const catalog = createMemo(() => ({ ...photoChips, ...props.data.chips }));
+	const initialChip = createMemo(() => Object.keys(props.data.chips)[0] ?? Object.keys(photoChips)[0]);
+	const catalogId = () => catalog()[settings.chip] ? settings.chip : initialChip();
 	const chipId = () => device()?.type ?? catalogId();
-	const chip = createMemo(() => props.data.chips[chipId()]);
+	const chip = createMemo(() => catalog()[chipId()]);
+	const photos = createMemo(() => Object.fromEntries(
+		Object.entries(catalog()).map(([id, part]) => [id, matchPhoto(id, part)])
+	));
+	const photoMatch = () => photos()[chipId()];
+	const modelPhoto = createMemo(() => {
+		const match = photoMatch();
+		return match?.type === "strict" ? match.photo : undefined;
+	});
+	const sample = () => props.data.chips[chipId()] ? undefined : photoChips[chipId()];
 	const bsp = () => board() && reference() === board().cpu ? props.data.metadata.boards[settings.board] : undefined;
 	const processor = createMemo(() => {
 		if (board() && reference() !== board().cpu)
@@ -37,6 +48,9 @@ export const Chips: Component<ChipsProps> = (props) => {
 			return;
 		if (pkg() in footprints)
 			return footprints[pkg()];
+		const local = sample();
+		if (local)
+			return local.grid ?? chipFootprint(pkg());
 		return chipFootprint(pkg(), part.pins) ?? padFootprint(chipId(), part);
 	});
 	const layout = createMemo(() => {
@@ -56,6 +70,11 @@ export const Chips: Component<ChipsProps> = (props) => {
 		const pinout = processor()?.pinouts[pkg()];
 		const shape = footprint();
 		const pattern = pads();
+		if (sample() && shape && "balls" in shape) {
+			for (const ball of shape.balls)
+				result.set(ball, { ball, name: "Signal unknown", group: "Contact" });
+			return result;
+		}
 		for (const [ball, name] of Object.entries(pattern?.pins ?? chip()?.pins ?? {})) {
 			if (name === "?" && shape && "balls" in shape && !shape.balls.has(ball))
 				continue;
@@ -98,7 +117,8 @@ export const Chips: Component<ChipsProps> = (props) => {
 				when={board()}
 				fallback={
 					<ChipPicker
-						chips={props.data.chips}
+						chips={catalog()}
+						photos={photos()}
 						selected={catalogId()}
 						onSelect={value => setSettings({ chip: value, mode: 0 })}
 					/>
@@ -123,6 +143,21 @@ export const Chips: Component<ChipsProps> = (props) => {
 		<div class="chips__info small">
 			<Show when={chip()} fallback={<span role="alert">Chip definition unavailable for {device()?.type}.</span>}>{part =>
 				<>
+					<Show when={modelPhoto()?.reference}>{reference =>
+						<div>
+							{reference()}
+						</div>
+					}</Show>
+					<Show when={sample()}>
+						<div class="text-body-secondary">
+							{pins().size} contacts · Signal names unavailable.
+						</div>
+					</Show>
+					<Show when={modelPhoto()?.note}>{note =>
+						<div class="text-body-secondary">
+							{note()}
+						</div>
+					}</Show>
 					<Show when={device() && !device().pins}>
 						<div class="text-body-secondary">
 							No board pin data available.
@@ -175,6 +210,7 @@ export const Chips: Component<ChipsProps> = (props) => {
 				onChange={patch => setSettings(patch)}
 				name={chip()?.name ?? device()?.type}
 				packageName={chip()?.package}
+				photoMatch={photoMatch()}
 				selectors={picker}
 				info={info}
 				device={device()}

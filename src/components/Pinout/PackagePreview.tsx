@@ -1,22 +1,33 @@
 import "./PackagePreview.scss";
 import { Component, createMemo, Match, Show, Switch } from "solid-js";
-import Pmb8875 from "@/assets/pmb8875.svg";
 import Pmb8876 from "@/assets/pmb8876.svg";
 import Pmb8876G0618 from "@/assets/pmb8876-g0618.svg";
 import type { PinLayout } from "./footprint";
+import type { PhotoMatch } from "./chipPhotoData";
+import { ChipPhotos } from "./ChipPhotos";
+import { PackageMarking } from "./PackageMarking";
 import { PackageContacts } from "./PackageContacts";
 import { PackagePads } from "./PackagePads";
+import { Pmb8875 } from "./Pmb8875";
 
 interface PackagePreviewProps {
 	name: string;
 	packageName?: string;
+	photoMatch?: PhotoMatch;
 	layout?: PinLayout;
 	mirrored: boolean;
 	rotation: number;
 }
 
 export const PackagePreview: Component<PackagePreviewProps> = (props) => {
+	const modelPhoto = () => props.photoMatch?.type === "strict" ? props.photoMatch.photo : undefined;
 	const dimensions = createMemo(() => {
+		const photo = modelPhoto();
+		if (photo) {
+			const ratio = photo.ratio ?? 1;
+			const sideways = (props.rotation + photo.angle) % 180 !== 0;
+			return sideways ? { width: 1, height: ratio } : { width: ratio, height: 1 };
+		}
 		if (props.layout)
 			return props.layout;
 		const size = props.packageName?.match(/(\d+(?:\.\d+)?)x(\d+(?:\.\d+)?) mm/i);
@@ -77,12 +88,15 @@ export const PackagePreview: Component<PackagePreviewProps> = (props) => {
 							}
 						>
 							<Match when={props.name === "PMB8875"}>
-								<Pmb8875 />
+								<Pmb8875 bga345={props.packageName === "BGA345"} />
 							</Match>
 							<Match when={props.name === "PMB8876"}>
 								<Pmb8876 />
 								<Pmb8876G0618 />
 							</Match>
+							<Match when={modelPhoto()}>{photo =>
+								<PackageMarking photo={photo()} />
+							}</Match>
 						</Switch>
 					</div>
 				</Show>
@@ -111,6 +125,9 @@ export const PackagePreview: Component<PackagePreviewProps> = (props) => {
 						{pads() ? "Pin 1" : "A1"}
 					</div>
 				</Show>
+				<Show when={props.photoMatch} keyed>{match =>
+					<ChipPhotos match={match} mirrored={props.mirrored} />
+				}</Show>
 			</figcaption>
 		</figure>
 	);

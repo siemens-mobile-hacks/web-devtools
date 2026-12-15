@@ -16,10 +16,13 @@ const w2182 = [
 	".#################.",
 ];
 
+const grid105 = ballGrid(9, 12, (x, y) => !(x === 3 && y === 4) && !(x === 4 && (y === 5 || y === 6)));
+
 const chipPackages: Partial<Record<string, Footprint>> = {
 	"quad+ 88": ballGrid(8, 12, (x, y) => (y > 0 && y < 11) || x < 2 || x > 5),
 	scsp103: ballGrid(9, 12, (x, y) => !(x === 3 && y === 4) && !(x === 4 && y >= 4 && y <= 7)),
-	scsp105: ballGrid(9, 12, (x, y) => !(x === 3 && y === 4) && !(x === 4 && (y === 5 || y === 6))),
+	scsp105: grid105,
+	tfbga105: grid105,
 	fbga54: ballGrid(9, 9, x => x < 3 || x > 5),
 	pfbga112: ballGrid(11, 11, (x, y) => Math.max(Math.abs(x - 5), Math.abs(y - 5)) > 1),
 	bga100: ballGrid(10, 10, () => true),
