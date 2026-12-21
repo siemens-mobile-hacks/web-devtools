@@ -1,6 +1,6 @@
 import { Component, createMemo, For } from "solid-js";
 import { Form } from "solid-bootstrap";
-import { PinoutData } from "@/api/pmb887x";
+import { PinoutData } from "@/api/hwdb";
 import { cpuPhotos, PhotoMatch } from "@/components/Pinout/chipPhotoData";
 import { footprints, getPackages } from "@/components/Pinout/cpuFootprints";
 import { orientFootprint } from "@/components/Pinout/footprint";

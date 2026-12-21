@@ -1,4 +1,4 @@
-import type { Chip } from "@/api/pmb887x";
+import type { Chip } from "@/api/hwdb";
 import { ballGrid, Footprint } from "@/components/Pinout/footprint";
 import { ChipPhoto, cpuPhotos, PhotoMatch } from "@/components/Pinout/chipPhotoData";
 import { chipFootprint } from "./chipPins";

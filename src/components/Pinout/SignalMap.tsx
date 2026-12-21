@@ -1,6 +1,6 @@
 import { Component, createMemo, createUniqueId, For, JSX, Show } from "solid-js";
 import { Form } from "solid-bootstrap";
-import { Board, BoardChip } from "@/api/pmb887x";
+import { Board, BoardChip } from "@/api/hwdb";
 import type { PinoutSettings } from "@/store/pinoutSettings";
 import type { PinLayout } from "./footprint";
 import type { PhotoMatch } from "./chipPhotoData";

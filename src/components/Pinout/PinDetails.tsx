@@ -1,5 +1,5 @@
 import { Component, For, Show } from "solid-js";
-import { Board, BoardPin, Cpu } from "@/api/pmb887x";
+import { Board, BoardPin, Cpu } from "@/api/hwdb";
 import { PinSummary } from "./PinSummary";
 
 export interface Pin {

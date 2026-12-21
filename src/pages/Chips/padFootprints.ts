@@ -1,4 +1,4 @@
-import type { Chip } from "@/api/pmb887x";
+import type { Chip } from "@/api/hwdb";
 import type { PadLayout, PadPosition } from "@/components/Pinout/footprint";
 import { type PadTemplate, padTemplates } from "./padTemplates";
 

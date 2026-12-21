@@ -1,5 +1,5 @@
 import { Component, createEffect, createMemo, createSignal, createUniqueId, For, Show } from "solid-js";
-import type { Chip } from "@/api/pmb887x";
+import type { Chip } from "@/api/hwdb";
 import type { PhotoMatch } from "@/components/Pinout/chipPhotoData";
 
 interface ChipPickerProps {

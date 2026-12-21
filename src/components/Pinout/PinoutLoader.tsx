@@ -1,6 +1,6 @@
 import { Component, createResource, JSX, Match, Switch } from "solid-js";
 import { Button, Spinner } from "solid-bootstrap";
-import { getPinoutData, PinoutData } from "@/api/pmb887x";
+import { getPinoutData, PinoutData } from "@/api/hwdb";
 
 interface PinoutLoaderProps {
 	children: (data: PinoutData) => JSX.Element;

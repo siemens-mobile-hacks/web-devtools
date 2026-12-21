@@ -1,4 +1,4 @@
-import { PMB887X_DEV_API } from "@/utils/env";
+import { HWDB_API } from "@/utils/env";
 
 export interface Cpu {
 	pinouts: Record<string, Record<string, { balls: string[]; group: string }>>;
@@ -58,7 +58,7 @@ export async function getPinoutData(): Promise<PinoutData> {
 }
 
 async function fetchMetadata<T>(file: string): Promise<T> {
-	const response = await fetch(`${PMB887X_DEV_API}/${file}`, { cache: "no-store" });
+	const response = await fetch(`${HWDB_API}/${file}`, { cache: "no-store" });
 	if (!response.ok)
 		throw new Error(response.statusText);
 	return response.json();

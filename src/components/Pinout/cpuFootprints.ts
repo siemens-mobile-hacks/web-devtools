@@ -1,4 +1,4 @@
-import type { Cpu } from "@/api/pmb887x";
+import type { Cpu } from "@/api/hwdb";
 import { ballGrid, Footprint } from "./footprint";
 
 export const footprints: Record<string, Footprint> = {
