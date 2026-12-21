@@ -117,10 +117,38 @@ const ReFilesPage: Component = () => {
 
 			<h5>CPU IO registers</h5>
 
-			<div class="text-info mb-3">
-				<i class="bi bi-info-circle"></i> {' '}
-				If your device is not listed below, select the generic PMB8875 (for X75 or SG) or PMB8876 (for ELKA or NSG).
-			</div>
+			<table class="table table-bordered table-hover" style={{ width: "auto" }}>
+				<thead>
+					<tr>
+						<th>
+							CPU
+						</th>
+						<th>
+							Ghidra
+						</th>
+						<th>
+							IDA Pro
+						</th>
+					</tr>
+				</thead>
+				<tbody>
+					<For each={response().cpu.filter(file => !file.board)}>{(cpuSymbolsFile) =>
+						<tr>
+							<td>
+								{cpuSymbolsFile.name}
+							</td>
+							<td>
+								{cpuSymbolsLink(cpuSymbolsFile.ghidra)}
+							</td>
+							<td>
+								{cpuSymbolsLink(cpuSymbolsFile.ida)}
+							</td>
+						</tr>
+					}</For>
+				</tbody>
+			</table>
+
+			<h5>CPU IO registers with board GPIO names</h5>
 
 			<table class="table table-bordered table-hover" style={{ width: "auto" }}>
 				<thead>
@@ -140,7 +168,7 @@ const ReFilesPage: Component = () => {
 					</tr>
 				</thead>
 				<tbody>
-					<For each={response().cpu}>{(cpuSymbolsFile) =>
+					<For each={response().cpu.filter(file => file.board)}>{(cpuSymbolsFile) =>
 						<tr>
 							<td>
 								{cpuSymbolsFile.name}
@@ -149,22 +177,10 @@ const ReFilesPage: Component = () => {
 								{cpuSymbolsFile.cpu}
 							</td>
 							<td>
-								<A
-									href={`${BACKEND_URL}/api/disassembler/download/cpu/${cpuSymbolsFile.ghidra}`}
-									target="_blank"
-									rel="noopener"
-								>
-									<i class="bi bi-file-earmark-code"></i> {cpuSymbolsFile.ghidra}
-								</A>
+								{cpuSymbolsLink(cpuSymbolsFile.ghidra)}
 							</td>
 							<td>
-								<A
-									href={`${BACKEND_URL}/api/disassembler/download/cpu/${cpuSymbolsFile.ida}`}
-									target="_blank"
-									rel="noopener"
-								>
-									<i class="bi bi-file-earmark-code"></i> {cpuSymbolsFile.ida}
-								</A>
+								{cpuSymbolsLink(cpuSymbolsFile.ida)}
 							</td>
 						</tr>
 					}</For>
@@ -175,3 +191,15 @@ const ReFilesPage: Component = () => {
 };
 
 export default ReFilesPage;
+
+function cpuSymbolsLink(file: string) {
+	return (
+		<A
+			href={`${BACKEND_URL}/api/disassembler/download/cpu/${file}`}
+			target="_blank"
+			rel="noopener"
+		>
+			<i class="bi bi-file-earmark-code"></i> {file}
+		</A>
+	);
+}

@@ -95,6 +95,7 @@ export interface CpuSymbolsFile {
 	ida: string;
 	ghidra: string;
 	cpu: string;
+	board?: string;
 }
 
 export const SWILIB_PLATFORMS = ['ELKA', 'NSG', 'X75', 'SG'];
